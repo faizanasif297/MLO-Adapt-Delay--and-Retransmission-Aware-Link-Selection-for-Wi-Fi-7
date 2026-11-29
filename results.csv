@@ -1,0 +1,13 @@
+scenario,policy,mean_ms,p95_ms,p99_ms,delivery_ratio,throughput_mbps,switches_per_s
+Symmetric load,Round-robin,0.25,0.414,0.6,1.0,18.05,1503.8
+Symmetric load,Static split,0.274,0.504,0.711,1.0,18.05,751.09
+Symmetric load,Earliest-available (STR baseline),0.242,0.347,0.546,1.0,18.05,944.17
+Symmetric load,MLO-Adapt,0.325,0.671,0.961,1.0,18.05,0.48
+Unequal interference,Round-robin,1.462,6.204,9.93,1.0,18.05,1503.8
+Unequal interference,Static split,1.633,6.884,10.9,1.0,18.05,751.09
+Unequal interference,Earliest-available (STR baseline),0.296,0.587,0.842,1.0,18.05,461.66
+Unequal interference,MLO-Adapt,0.35,0.688,1.097,1.0,18.05,0.24
+Dynamic load changes,Round-robin,0.831,4.184,8.426,1.0,18.02,1501.69
+Dynamic load changes,Static split,0.91,4.529,9.114,1.0,18.02,750.42
+Dynamic load changes,Earliest-available (STR baseline),0.269,0.498,0.719,1.0,18.02,702.06
+Dynamic load changes,MLO-Adapt,0.352,0.682,1.734,1.0,18.02,0.35
