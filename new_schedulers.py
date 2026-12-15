@@ -1,0 +1,59 @@
+from collections import deque
+
+
+class OwnQueueScheduler:
+    name = "Shortest own queue"
+
+    def __init__(self, link_count, random_generator):
+        self.random_generator = random_generator
+        self.outstanding = [0] * link_count
+
+    def choose_link(self, time_now, links):
+        shortest = min(self.outstanding)
+        chosen = self.random_generator.choice(
+            [i for i, n in enumerate(self.outstanding) if n == shortest])
+        self.outstanding[chosen] += 1
+        return chosen
+
+    def observe(self, link_index, delay, retries):
+        self.outstanding[link_index] -= 1
+
+
+class MloAdaptV2Scheduler:
+    name = "MLO-Adapt v2"
+
+    def __init__(self, link_count, random_generator, retry_weight=0.5, smoothing=0.1,
+                 probe_interval=0.02, tie_margin=0.05):
+        self.random_generator = random_generator
+        self.retry_weight = retry_weight
+        self.smoothing = smoothing
+        self.probe_interval = probe_interval
+        self.tie_margin = tie_margin
+        self.packet_time_ms = [0.2] * link_count
+        self.average_retries = [0.0] * link_count
+        self.last_used = [0.0] * link_count
+        self.positions = [deque() for _ in range(link_count)]
+
+    def score(self, i):
+        waiting = len(self.positions[i]) + 1
+        return waiting * self.packet_time_ms[i] * (1 + self.retry_weight * self.average_retries[i])
+
+    def choose_link(self, time_now, links):
+        stale = [i for i in range(len(links))
+                 if not self.positions[i] and time_now - self.last_used[i] > self.probe_interval]
+        if stale:
+            chosen = stale[0]
+        else:
+            scores = [self.score(i) for i in range(len(links))]
+            limit = min(scores) * (1 + self.tie_margin)
+            chosen = self.random_generator.choice([i for i, s in enumerate(scores) if s <= limit])
+        self.positions[chosen].append(len(self.positions[chosen]) + 1)
+        self.last_used[chosen] = time_now
+        return chosen
+
+    def observe(self, link_index, delay, retries):
+        a = self.smoothing
+        position = self.positions[link_index].popleft()
+        self.packet_time_ms[link_index] = ((1 - a) * self.packet_time_ms[link_index]
+                                           + a * delay * 1000 / position)
+        self.average_retries[link_index] = (1 - a) * self.average_retries[link_index] + a * retries
