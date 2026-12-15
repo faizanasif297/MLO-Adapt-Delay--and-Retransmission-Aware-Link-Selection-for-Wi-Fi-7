@@ -73,7 +73,7 @@ class StaticSplitScheduler:
 
 
 class EarliestAvailableScheduler:
-    name = "Earliest-available (STR baseline)"
+    name = "Oracle earliest-available"
 
     def __init__(self, link_count, random_generator):
         self.random_generator = random_generator

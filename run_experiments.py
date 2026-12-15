@@ -5,6 +5,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from mlo_simulator import (run_simulation, RoundRobinScheduler, StaticSplitScheduler,
                            EarliestAvailableScheduler, MloAdaptScheduler, PACKET_BITS)
+from new_schedulers import OwnQueueScheduler, MloAdaptV2Scheduler
 
 FOREGROUND_RATE = 1500
 SEEDS = range(1, 11)
@@ -18,8 +19,9 @@ SCENARIOS = {
         [(0, 12, *CLEAN), (12, 17, *INTERFERED), (17, 20, *CLEAN)],
         [(0, 5, *CLEAN), (5, 10, *INTERFERED), (10, 20, *CLEAN)]]),
 }
-SCHEDULERS = [RoundRobinScheduler, StaticSplitScheduler, EarliestAvailableScheduler, MloAdaptScheduler]
 
+SCHEDULERS = [RoundRobinScheduler, StaticSplitScheduler, EarliestAvailableScheduler, MloAdaptScheduler,
+              OwnQueueScheduler, MloAdaptV2Scheduler]
 
 def summarize(runs):
     all_delays = np.concatenate([run["delays_ms"] for run in runs])
@@ -62,11 +64,11 @@ cdf_axis.set_title("(a) Delay CDF, unequal interference")
 cdf_axis.legend(fontsize=7)
 cdf_axis.grid(alpha=0.3)
 
-bar_width = 0.2
+bar_width = 0.13
 for offset, scheduler_class in enumerate(SCHEDULERS):
     values = [results[(name, scheduler_class.name)]["p95_delay_ms"] for name in SCENARIOS]
     bar_axis.bar(np.arange(len(SCENARIOS)) + offset * bar_width, values, bar_width, label=scheduler_class.name)
-bar_axis.set_xticks(np.arange(len(SCENARIOS)) + 1.5 * bar_width)
+bar_axis.set_xticks(np.arange(len(SCENARIOS)) + 2.5 * bar_width)
 bar_axis.set_xticklabels(SCENARIOS.keys(), fontsize=8)
 bar_axis.set_yscale("log")
 bar_axis.set_ylabel("95th percentile delay (ms)")
