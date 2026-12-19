@@ -57,3 +57,41 @@ class MloAdaptV2Scheduler:
         self.packet_time_ms[link_index] = ((1 - a) * self.packet_time_ms[link_index]
                                            + a * delay * 1000 / position)
         self.average_retries[link_index] = (1 - a) * self.average_retries[link_index] + a * retries
+
+
+class MloAdaptV3Scheduler:
+    """v2 without the probing step. Tests showed probing slightly hurt tail delay.
+
+    A link that looks bad stops being used, so its own queue stays empty while the
+    good link's queue grows. The growing queue raises the good link's score until the
+    other link looks worth trying again, so no separate probing is needed.
+    """
+    name = "MLO-Adapt v3"
+
+    def __init__(self, link_count, random_generator, retry_weight=0.5, smoothing=0.1,
+                 tie_margin=0.05):
+        self.random_generator = random_generator
+        self.retry_weight = retry_weight
+        self.smoothing = smoothing
+        self.tie_margin = tie_margin
+        self.packet_time_ms = [0.2] * link_count
+        self.average_retries = [0.0] * link_count
+        self.positions = [deque() for _ in range(link_count)]
+
+    def score(self, i):
+        waiting = len(self.positions[i]) + 1
+        return waiting * self.packet_time_ms[i] * (1 + self.retry_weight * self.average_retries[i])
+
+    def choose_link(self, time_now, links):
+        scores = [self.score(i) for i in range(len(links))]
+        limit = min(scores) * (1 + self.tie_margin)
+        chosen = self.random_generator.choice([i for i, s in enumerate(scores) if s <= limit])
+        self.positions[chosen].append(len(self.positions[chosen]) + 1)
+        return chosen
+
+    def observe(self, link_index, delay, retries):
+        a = self.smoothing
+        position = self.positions[link_index].popleft()
+        self.packet_time_ms[link_index] = ((1 - a) * self.packet_time_ms[link_index]
+                                           + a * delay * 1000 / position)
+        self.average_retries[link_index] = (1 - a) * self.average_retries[link_index] + a * retries

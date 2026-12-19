@@ -150,6 +150,7 @@ def run_simulation(scenario, scheduler_class, seed, duration, foreground_rate):
     pending_feedback = []
     arrival_times, delays_ms, chosen_links = [], [], []
     sent_count = 0
+    total_retries = 0
     for time_now, is_foreground, background_link in events:
         while pending_feedback and pending_feedback[0][0] <= time_now:
             _, link_index, delay, retries = heapq.heappop(pending_feedback)
@@ -161,6 +162,7 @@ def run_simulation(scenario, scheduler_class, seed, duration, foreground_rate):
         finish_time, retries, delivered = links[chosen].transmit(time_now)
         heapq.heappush(pending_feedback, (finish_time, chosen, finish_time - time_now, retries))
         sent_count += 1
+        total_retries += retries
         chosen_links.append(chosen)
         if delivered:
             arrival_times.append(time_now)
@@ -168,4 +170,5 @@ def run_simulation(scenario, scheduler_class, seed, duration, foreground_rate):
 
     switches = sum(1 for a, b in zip(chosen_links, chosen_links[1:]) if a != b)
     return {"arrival_times": arrival_times, "delays_ms": delays_ms, "sent": sent_count,
-            "delivered": len(delays_ms), "switches": switches, "duration": duration}
+            "delivered": len(delays_ms), "switches": switches, "duration": duration,
+            "retries": total_retries}
