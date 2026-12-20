@@ -1,0 +1,20 @@
+Unequal interference
+  Oracle earliest-available    p95=   0.583 ms  p99=   0.842 ms
+  Shortest own queue           p95=   1.899 ms  p99=   3.386 ms
+  MLO-Adapt v2                 p95=   0.670 ms  p99=   1.132 ms
+  MLO-Adapt v3                 p95=   0.648 ms  p99=   0.925 ms
+Dynamic load changes
+  Oracle earliest-available    p95=   0.499 ms  p99=   0.718 ms
+  Shortest own queue           p95=   1.266 ms  p99=   2.734 ms
+  MLO-Adapt v2                 p95=   0.566 ms  p99=   0.893 ms
+  MLO-Adapt v3                 p95=   0.576 ms  p99=   0.833 ms
+High load
+  Oracle earliest-available    p95=   1.986 ms  p99=   3.073 ms
+  Shortest own queue           p95=   3.805 ms  p99=   6.466 ms
+  MLO-Adapt v2                 p95=   2.214 ms  p99=   3.392 ms
+  MLO-Adapt v3                 p95=   2.234 ms  p99=   3.440 ms
+High loss
+  Oracle earliest-available    p95=   0.669 ms  p99=   0.958 ms
+  Shortest own queue           p95=   0.673 ms  p99=   2.075 ms
+  MLO-Adapt v2                 p95=   0.676 ms  p99=   1.018 ms
+  MLO-Adapt v3                 p95=   0.667 ms  p99=   0.955 ms
