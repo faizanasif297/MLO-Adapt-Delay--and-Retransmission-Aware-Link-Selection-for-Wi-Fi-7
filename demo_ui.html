@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MLO-Adapt Dashboard | Wi-Fi 7 Link Selection</title>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --navy: #17325e;
+      --navy-2: #244b86;
+      --blue: #2563eb;
+      --teal: #0f8b8d;
+      --orange: #d97706;
+      --text: #162033;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(37, 99, 235, 0.09), transparent 32%),
+        radial-gradient(circle at 92% 8%, rgba(15, 139, 141, 0.09), transparent 30%),
+        var(--bg);
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(120deg, #10254a 0%, #17325e 48%, #1f4d8f 100%);
+      color: #fff;
+      padding: 22px 0 18px;
+      box-shadow: 0 6px 20px rgba(16, 37, 74, 0.25);
+    }
+    .wrap { width: min(1180px, 92vw); margin: 0 auto; }
+    .brand-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #a9c7ff; margin-bottom: 6px; }
+    h1 { margin: 0; font-size: clamp(22px, 3vw, 32px); letter-spacing: -0.02em; }
+    .subtitle { margin: 7px 0 0; color: #cfe0ff; font-size: 14px; max-width: 760px; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .badge { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.22); padding: 5px 10px; border-radius: 999px; font-size: 12px; color: #eef5ff; }
+    nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+    .tab-btn {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #eef5ff;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .tab-btn:hover { background: rgba(255, 255, 255, 0.17); transform: translateY(-1px); }
+    .tab-btn.active { background: #fff; color: var(--navy); border-color: #fff; }
+    main { padding: 26px 0 42px; }
+    .tab-panel { display: none; animation: fadeIn 0.25s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 26px 28px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 26px;
+      align-items: center;
+    }
+    .hero h2 { margin: 0 0 10px; font-size: clamp(21px, 2.4vw, 28px); color: var(--navy); letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: var(--muted); line-height: 1.55; font-size: 14.5px; }
+    .hero-highlight { background: linear-gradient(135deg, #eef4ff, #e9f7f6); border: 1px solid #d8e6ff; border-radius: 14px; padding: 18px; }
+    .hero-highlight .big { font-size: 34px; font-weight: 800; color: var(--navy); line-height: 1.05; }
+    .hero-highlight .label { color: var(--muted); font-size: 13px; margin-top: 6px; line-height: 1.4; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+      padding: 18px 20px;
+    }
+    .stat .value { font-size: 26px; font-weight: 800; color: var(--navy); line-height: 1.1; }
+    .stat .name { color: var(--muted); font-size: 12.5px; margin-top: 5px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .card h3 { margin: 0 0 10px; font-size: 16px; color: var(--navy); }
+    .card p, .card li { color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .card ul { margin: 8px 0 0; padding-left: 18px; }
+    code, .cmd { font-family: "Cascadia Code", Consolas, monospace; background: #f1f5f9; color: #0f2a52; padding: 2px 6px; border-radius: 5px; font-size: 12.5px; }
+    .cmd-block { background: #0f1e38; color: #dce9ff; border-radius: 12px; padding: 14px 16px; font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; line-height: 1.75; overflow-x: auto; }
+    .placeholder { border: 1px dashed #b9c9e4; background: #f8fbff; color: var(--muted); padding: 22px; border-radius: 14px; text-align: center; margin-top: 18px; }
+    footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 0 26px; }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand-row">
+        <div>
+          <div class="eyebrow">EE-353 Computer Networks · BESE-16B</div>
+          <h1>MLO-Adapt Dashboard</h1>
+          <p class="subtitle">Delay- and retransmission-aware link selection for Wi-Fi 7 Multi-Link Operation</p>
+          <div class="badges">
+            <span class="badge">7 policies</span>
+            <span class="badge">5 scenarios</span>
+            <span class="badge">20 reporting seeds</span>
+            <span class="badge">Python packet-level simulator</span>
+          </div>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Dashboard sections">
+        <button class="tab-btn active" data-tab="overview">Overview</button>
+        <button class="tab-btn" data-tab="results">Results</button>
+        <button class="tab-btn" data-tab="live">Live Demo</button>
+        <button class="tab-btn" data-tab="load">Load Sweep</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="tab-panel active" id="tab-overview">
+      <div class="hero">
+        <div>
+          <h2>Choosing the right Wi-Fi 7 link, using only what a device can see</h2>
+          <p>Round-robin and static splitting ignore link quality. Earliest-available needs future knowledge in our simulator, so we treat it as an oracle upper bound. MLO-Adapt uses its own queue, measured time per packet and retry feedback to pick a link packet by packet.</p>
+        </div>
+        <div class="hero-highlight">
+          <div class="big">−72.4%</div>
+          <div class="label">p99 delay vs the realistic baseline (Shortest own queue) under unequal interference: 3.368 ms → 0.931 ms.</div>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card stat"><div class="value">7</div><div class="name">Schedulers compared</div></div>
+        <div class="card stat"><div class="value">5</div><div class="name">Test scenarios</div></div>
+        <div class="card stat"><div class="value">20</div><div class="name">Reporting seeds (11–30)</div></div>
+        <div class="card stat"><div class="value">20</div><div class="name">Unseen check seeds (31–50)</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>How to run the demo</h3>
+          <div class="cmd-block">
+            python run_experiments.py<br>
+            python make_tables.py<br>
+            python demo_ui.py
+          </div>
+          <p style="margin-top:10px">The dashboard reads <code>results.csv</code>, <code>results_summary.csv</code> and <code>load_sweep.csv</code> from this folder.</p>
+        </div>
+        <div class="card">
+          <h3>What to show</h3>
+          <ul>
+            <li><strong>Results:</strong> table and charts from the committed 20-seed run.</li>
+            <li><strong>Live Demo:</strong> run a small fresh simulation in the browser.</li>
+            <li><strong>Load Sweep:</strong> throughput and p95 delay as offered load grows.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-results">
+      <div class="placeholder">Results view is ready for the next dashboard step.</div>
+    </section>
+
+    <section class="tab-panel" id="tab-live">
+      <div class="placeholder">Live demo view is ready for the next dashboard step.</div>
+    </section>
+
+    <section class="tab-panel" id="tab-load">
+      <div class="placeholder">Load sweep view is ready for the next dashboard step.</div>
+    </section>
+  </main>
+
+  <footer>MLO-Adapt · Muhammad Faizan Asif (551256) · Sheharyar Khalid (547965) · Demo dashboard</footer>
+
+  <script>
+    const tabButtons = document.querySelectorAll(".tab-btn");
+    const panels = document.querySelectorAll(".tab-panel");
+    tabButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        panels.forEach((p) => p.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById("tab-" + button.dataset.tab).classList.add("active");
+      });
+    });
+  </script>
+</body>
+</html>
