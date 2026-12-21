@@ -1,4 +1,10 @@
-#Switches off one part of MLO-Adapt v2 at a time to show what each part contributes
+"""Switches off one part of MLO-Adapt v2 at a time to show what each part contributes.
+
+The variants use the same seeds (11-30) and the same two scenarios as the main
+experiments. MloAdaptV3Scheduler is included as a reference because it is
+equivalent to v2 without probing.
+"""
+
 from functools import partial
 
 import numpy as np
@@ -15,6 +21,8 @@ SCENARIOS = {
         [(0, 12, *CLEAN), (12, 17, *INTERFERED), (17, 20, *CLEAN)],
         [(0, 5, *CLEAN), (5, 10, *INTERFERED), (10, 20, *CLEAN)]]),
 }
+# partial() fixes a constructor argument so the same scheduler class can be
+# tested with one feature disabled.
 VARIANTS = {
     "v3 (reference)": MloAdaptV3Scheduler,
     "Full v2": MloAdaptV2Scheduler,

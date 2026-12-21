@@ -1,3 +1,9 @@
+"""Compare MLO-Adapt v3 with the realistic shortest-own-queue baseline.
+
+Reads results.csv and writes results_summary.csv with the percentage change
+for mean, p95 and p99 delay. A negative change means v3 has lower delay.
+"""
+
 import csv
 
 BASELINE = "Shortest own queue"

@@ -1,4 +1,9 @@
-#Compares v3 with v2 and the baselines on seeds 31-50, which were never used for tuning or for the reported results
+"""Compare v3 with v2 and the baselines on seeds 31-50.
+
+These seeds were never used for tuning or for the reported results, so this
+script is a confirmation check that the main conclusions still hold.
+"""
+
 import numpy as np
 
 from mlo_simulator import run_simulation, EarliestAvailableScheduler

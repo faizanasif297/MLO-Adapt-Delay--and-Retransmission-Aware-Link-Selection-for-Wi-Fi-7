@@ -4,34 +4,40 @@ Python simulation of a two-link Wi-Fi 7 Multi-Link Device. It compares link sele
 
 ## 1. Requirements
 - Python 3.8 or newer
-- numpy and matplotlib (see requirements.txt)
+- numpy and matplotlib (see `requirements.txt`)
 
 ## 2. Setup
-    git clone https://github.com/faizanasif297/MLO-Adapt-Delay--and-Retransmission-Aware-Link-Selection-for-Wi-Fi-7.git
-    cd MLO-Adapt-Delay--and-Retransmission-Aware-Link-Selection-for-Wi-Fi-7
-    pip install -r requirements.txt
+```bash
+git clone https://github.com/faizanasif297/MLO-Adapt-Delay--and-Retransmission-Aware-Link-Selection-for-Wi-Fi-7.git
+cd MLO-Adapt-Delay--and-Retransmission-Aware-Link-Selection-for-Wi-Fi-7
+python -m pip install -r requirements.txt
+```
+On Windows use `python`; on Linux/macOS use `python3` if `python` is not available.
 
 ## 3. Input
-No dataset is needed. Traffic is generated randomly from a seed. Scenarios and rates are defined at the top of run_experiments.py.
+No dataset is needed. Traffic is generated randomly from a seed. Scenarios, traffic rates and scheduler settings are defined at the top of `run_experiments.py`.
 
 ## 4. Run
-    python run_experiments.py
-
-Takes about 1 to 2 minutes.
+```bash
+python run_experiments.py
+```
+Takes about 1 to 2 minutes. It prints one line per scenario and policy and writes `results.csv` and `results_figure.png`.
 
 ## 5. Other commands
-- python ablation.py: switches off one part of v2 at a time (about 25 seconds)
-- python make_tables.py: compares v3 with the shortest own queue baseline and writes results_summary.csv
-- python confirm_seeds.py: checks v3 against v2 on seeds 31-50 that were not used for tuning or reporting
+- `python ablation.py`: switches off one part of v2 at a time (about 25 seconds)
+- `python make_tables.py`: compares v3 with the shortest own queue baseline and writes `results_summary.csv`
+- `python confirm_seeds.py`: checks v3 against v2 on seeds 31-50 that were not used for tuning or reporting
+- `python confirm_seeds.py > seed_check.txt`: saves that check to a text file (optional)
 
 ## 6. Expected output
-run_experiments.py prints 35 lines (5 scenarios x 7 policies) with mean, p95 and p99 delay in ms, jitter, retries per packet, delivery ratio, throughput in Mbps and link switches per second. It writes results.csv and results_figure.png.
+`run_experiments.py` prints 35 lines (5 scenarios x 7 policies) with mean, p95 and p99 delay in ms, jitter, retries per packet, delivery ratio, throughput in Mbps and link switches per second. It writes `results.csv` and `results_figure.png`.
 
 ## 7. Reproducing the results
-Seeds 1-10 were used for tuning and seeds 11-30 are reported. Running python run_experiments.py with the committed code gives the same results.csv.
+Seeds 1-10 were used for tuning and seeds 11-30 are reported. Running `python run_experiments.py` with the committed code gives the same `results.csv`. Running `python make_tables.py` gives the same `results_summary.csv`. `seed_check.txt` records the confirmation run on unseen seeds 31-50.
 
 ## Files
-- mlo_simulator.py: links, retransmission model, baseline schedulers, MLO-Adapt v1, simulation loop
-- new_schedulers.py: shortest own queue, MLO-Adapt v2 and v3
-- run_experiments.py: scenarios, metrics, table and figure
-- ablation.py, make_tables.py, confirm_seeds.py: extra checks
+- `mlo_simulator.py`: links, retransmission model, baseline schedulers, MLO-Adapt v1, simulation loop
+- `new_schedulers.py`: shortest own queue, MLO-Adapt v2 and v3
+- `run_experiments.py`: scenarios, metrics, table and figure
+- `ablation.py`, `make_tables.py`, `confirm_seeds.py`: extra checks
+- `results.csv`, `results_figure.png`, `results_summary.csv`, `seed_check.txt`: outputs from the current code
