@@ -167,6 +167,12 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self.send_json({"error": "results_summary.csv not found. Run python make_tables.py first."}, status=404)
             else:
                 self.send_json({"rows": rows})
+        elif path == "/api/load-sweep":
+            rows = read_csv_rows("load_sweep.csv")
+            if rows is None:
+                self.send_json({"error": "load_sweep.csv not found. Run python load_sweep.py first."}, status=404)
+            else:
+                self.send_json({"rows": rows})
         elif path in STATIC_FILES:
             filename, content_type = STATIC_FILES[path]
             self.send_file(filename, content_type)

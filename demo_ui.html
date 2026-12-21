@@ -325,7 +325,38 @@
     </section>
 
     <section class="tab-panel" id="tab-load">
-      <div class="placeholder">Load sweep view is ready for the next dashboard step.</div>
+      <div class="section-head">
+        <div>
+          <h2>Load Sweep — throughput and delay vs offered load</h2>
+          <p>Offered foreground load from 500 to 5000 packets/s (6 to 60 Mbps) on 10 seeds. See where delay starts to rise and how each policy copes.</p>
+        </div>
+      </div>
+
+      <div id="load-error"></div>
+
+      <div class="grid-3" id="load-cards"></div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Generated figure — <code>load_sweep.png</code></h3>
+        <img class="figure-img" src="/load_sweep.png" alt="Throughput and p95 delay versus offered load for symmetric load and unequal interference">
+        <p class="muted-note">Top row: symmetric load. Bottom row: unequal interference. Left: throughput vs offered load (dashed = ideal). Right: p95 delay on a log scale.</p>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="section-head" style="margin-bottom:8px">
+          <h3 style="margin:0">Sweep data</h3>
+          <div class="controls" style="margin:0">
+            <label>Scenario
+              <select id="load-filter-scenario"><option value="all">All scenarios</option></select>
+            </label>
+            <label>Policy
+              <select id="load-filter-policy"><option value="all">All policies</option></select>
+            </label>
+          </div>
+        </div>
+        <div class="table-wrap" id="load-table"><p class="muted-note" style="padding:12px">Loading load sweep…</p></div>
+        <p class="muted-note">Each row is the average over seeds 11–20. Throughput is delivered foreground bits per second; p95/p99 are per-seed percentiles averaged over seeds.</p>
+      </div>
     </section>
   </main>
 
@@ -339,6 +370,7 @@
       tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
       panels.forEach((p) => p.classList.toggle("active", p.id === "tab-" + name));
       if (name === "results") loadResults();
+      if (name === "load") loadLoadSweep();
     }
 
     tabButtons.forEach((button) => {
@@ -614,6 +646,121 @@
         liveRunButton.disabled = false;
       }
     });
+
+    // ---------- load sweep tab ----------
+    const loadState = { loaded: false, loading: false, rows: [] };
+    const loadScenarioFilter = document.getElementById("load-filter-scenario");
+    const loadPolicyFilter = document.getElementById("load-filter-policy");
+
+    function showLoadError(message) {
+      document.getElementById("load-error").innerHTML =
+        `<div class="error-box">${escapeHtml(message)}</div>`;
+    }
+
+    function renderLoadCards() {
+      const rows = loadState.rows;
+      const find = (scenario, policy, rate) => rows.find((row) =>
+        row.scenario === scenario && row.policy === policy && Number(row.rate_packets_per_s) === rate);
+      const v3At48 = find("Unequal interference", "MLO-Adapt v3", 4000);
+      const baseAt48 = find("Unequal interference", "Shortest own queue", 4000);
+      const oracleAt48 = find("Unequal interference", "Oracle earliest-available", 4000);
+      const v3At60 = find("Unequal interference", "MLO-Adapt v3", 5000);
+      const baseAt60 = find("Unequal interference", "Shortest own queue", 5000);
+      const oracleAt60 = find("Unequal interference", "Oracle earliest-available", 5000);
+      if (!v3At48 || !baseAt48 || !v3At60 || !baseAt60) {
+        document.getElementById("load-cards").innerHTML = "";
+        return;
+      }
+      const change48 = (v3At48.p95_ms - baseAt48.p95_ms) / baseAt48.p95_ms * 100;
+      const change60 = (v3At60.p95_ms - baseAt60.p95_ms) / baseAt60.p95_ms * 100;
+      const cardClass = (value) => (value < -0.5 ? "good" : value > 0.5 ? "bad" : "neutral");
+      document.getElementById("load-cards").innerHTML = `
+        <div class="card compare-card">
+          <h3>Unequal interference · 48 Mbps offered</h3>
+          <div class="big ${cardClass(change48)}">${formatNumber(v3At48.p95_ms, 2)} ms</div>
+          <div class="label">v3 p95 delay. Shortest own queue: ${formatNumber(baseAt48.p95_ms, 2)} ms (${signedPercent(change48)}); oracle: ${formatNumber(oracleAt48.p95_ms, 2)} ms.</div>
+        </div>
+        <div class="card compare-card">
+          <h3>Unequal interference · 60 Mbps offered</h3>
+          <div class="big ${cardClass(change60)}">${formatNumber(v3At60.p95_ms, 2)} ms</div>
+          <div class="label">v3 p95 delay. Shortest own queue: ${formatNumber(baseAt60.p95_ms, 2)} ms (${signedPercent(change60)}); oracle: ${formatNumber(oracleAt60.p95_ms, 2)} ms. Both links are close to saturation here.</div>
+        </div>
+        <div class="card compare-card">
+          <h3>Throughput at 60 Mbps offered</h3>
+          <div class="big neutral">${formatNumber(v3At60.throughput_mbps, 1)} Mbps</div>
+          <div class="label">Delivered throughput for v3, close to the ${formatNumber(v3At60.offered_load_mbps, 1)} Mbps offered load. All policies deliver about the same; they differ in delay.</div>
+        </div>`;
+    }
+
+    function renderLoadTable() {
+      const scenario = loadScenarioFilter.value;
+      const policy = loadPolicyFilter.value;
+      const rows = loadState.rows.filter((row) =>
+        (scenario === "all" || row.scenario === scenario) &&
+        (policy === "all" || row.policy === policy));
+      if (!rows.length) {
+        document.getElementById("load-table").innerHTML =
+          '<p class="muted-note" style="padding:12px">No rows match these filters.</p>';
+        return;
+      }
+      let html = `<table><thead><tr>
+        <th>Scenario</th><th>Policy</th><th class="num">Rate pkt/s</th><th class="num">Offered Mbps</th>
+        <th class="num">Throughput Mbps</th><th class="num">p95 ms</th><th class="num">p99 ms</th>
+        <th class="num">Delivery</th>
+      </tr></thead><tbody>`;
+      rows.forEach((row) => {
+        let rowClass = "";
+        let policyLabel = escapeHtml(row.policy);
+        if (row.policy === "MLO-Adapt v3") rowClass = "row-v3";
+        else if (row.policy === "Shortest own queue") rowClass = "row-baseline";
+        else if (row.policy.startsWith("Oracle")) {
+          rowClass = "row-oracle";
+          policyLabel += ' <span class="pill oracle">oracle</span>';
+        }
+        html += `<tr class="${rowClass}">
+          <td>${escapeHtml(row.scenario)}</td>
+          <td>${policyLabel}</td>
+          <td class="num">${row.rate_packets_per_s}</td>
+          <td class="num">${formatNumber(row.offered_load_mbps, 1)}</td>
+          <td class="num">${formatNumber(row.throughput_mbps, 2)}</td>
+          <td class="num">${formatNumber(row.p95_ms, 3)}</td>
+          <td class="num">${formatNumber(row.p99_ms, 3)}</td>
+          <td class="num">${formatNumber(row.delivery_ratio, 4)}</td>
+        </tr>`;
+      });
+      html += "</tbody></table>";
+      document.getElementById("load-table").innerHTML = html;
+    }
+
+    function fillLoadFilters(rows) {
+      const scenarios = [...new Set(rows.map((row) => row.scenario))];
+      const policies = [...new Set(rows.map((row) => row.policy))];
+      loadScenarioFilter.innerHTML = '<option value="all">All scenarios</option>' +
+        scenarios.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      loadPolicyFilter.innerHTML = '<option value="all">All policies</option>' +
+        policies.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+    }
+
+    async function loadLoadSweep() {
+      if (loadState.loaded || loadState.loading) return;
+      loadState.loading = true;
+      document.getElementById("load-error").innerHTML = "";
+      try {
+        const data = await fetchJson("/api/load-sweep");
+        loadState.rows = data.rows || [];
+        loadState.loaded = true;
+        fillLoadFilters(loadState.rows);
+        renderLoadCards();
+        renderLoadTable();
+      } catch (error) {
+        showLoadError(error.message);
+      } finally {
+        loadState.loading = false;
+      }
+    }
+
+    loadScenarioFilter.addEventListener("change", renderLoadTable);
+    loadPolicyFilter.addEventListener("change", renderLoadTable);
   </script>
 </body>
 </html>
