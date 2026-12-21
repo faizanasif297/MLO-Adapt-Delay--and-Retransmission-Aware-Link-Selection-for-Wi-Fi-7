@@ -94,6 +94,42 @@
     code, .cmd { font-family: "Cascadia Code", Consolas, monospace; background: #f1f5f9; color: #0f2a52; padding: 2px 6px; border-radius: 5px; font-size: 12.5px; }
     .cmd-block { background: #0f1e38; color: #dce9ff; border-radius: 12px; padding: 14px 16px; font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; line-height: 1.75; overflow-x: auto; }
     .placeholder { border: 1px dashed #b9c9e4; background: #f8fbff; color: var(--muted); padding: 22px; border-radius: 14px; text-align: center; margin-top: 18px; }
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+    .section-head h2 { margin: 0; font-size: 22px; color: var(--navy); letter-spacing: -0.02em; }
+    .section-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .controls label { font-size: 12.5px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    select {
+      font: inherit;
+      font-size: 13.5px;
+      color: var(--text);
+      background: #fff;
+      border: 1px solid #cfd9e8;
+      border-radius: 9px;
+      padding: 7px 10px;
+      cursor: pointer;
+    }
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eef2f8; white-space: nowrap; }
+    th { background: #f1f6ff; color: var(--navy); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; position: sticky; top: 0; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f8fbff; }
+    tr.row-v3 { background: #eaf7f4; font-weight: 600; }
+    tr.row-v3:hover { background: #e0f3ef; }
+    tr.row-baseline { background: #fff8ec; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .pill.good { background: #dcfce7; color: #166534; }
+    .pill.bad { background: #fee2e2; color: #991b1b; }
+    .pill.neutral { background: #e2e8f0; color: #334155; }
+    .pill.oracle { background: #ede9fe; color: #5b21b6; }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+    .figure-img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border); display: block; }
+    .error-box { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; border-radius: 12px; padding: 14px 16px; margin-top: 12px; font-size: 13.5px; }
+    .muted-note { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
     footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 0 26px; }
     @media (max-width: 900px) {
       .hero { grid-template-columns: 1fr; }
@@ -169,7 +205,46 @@
     </section>
 
     <section class="tab-panel" id="tab-results">
-      <div class="placeholder">Results view is ready for the next dashboard step.</div>
+      <div class="section-head">
+        <div>
+          <h2>Results — 20 reporting seeds (11–30)</h2>
+          <p>Committed run of all 5 scenarios × 7 policies. Negative change means MLO-Adapt v3 has lower delay than Shortest own queue.</p>
+        </div>
+      </div>
+
+      <div id="results-error"></div>
+
+      <div class="card">
+        <h3>MLO-Adapt v3 vs the realistic baseline</h3>
+        <div id="summary-table"><p class="muted-note">Loading summary…</p></div>
+        <div class="legend">
+          <span><i class="dot" style="background:#0f8b8d"></i> v3 row in full table</span>
+          <span><i class="dot" style="background:#f59e0b"></i> Shortest own queue row</span>
+          <span><i class="dot" style="background:#ede9fe;border:1px solid #c4b5fd"></i> Oracle upper bound (future knowledge)</span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="section-head" style="margin-bottom:8px">
+          <h3 style="margin:0">All metrics</h3>
+          <div class="controls" style="margin:0">
+            <label>Scenario
+              <select id="filter-scenario"><option value="all">All scenarios</option></select>
+            </label>
+            <label>Policy
+              <select id="filter-policy"><option value="all">All policies</option></select>
+            </label>
+          </div>
+        </div>
+        <div class="table-wrap" id="results-table"><p class="muted-note" style="padding:12px">Loading results…</p></div>
+        <p class="muted-note">Delay in ms. Jitter = mean absolute difference between consecutive packet delays. Switches/s = link changes per second.</p>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Generated figure — <code>results_figure.png</code></h3>
+        <img class="figure-img" src="/results_figure.png" alt="Delay CDF under unequal interference and p95 delay per scenario">
+        <p class="muted-note">Left: delay CDF under unequal interference. Right: 95th percentile delay per scenario (log scale).</p>
+      </div>
     </section>
 
     <section class="tab-panel" id="tab-live">
@@ -186,14 +261,172 @@
   <script>
     const tabButtons = document.querySelectorAll(".tab-btn");
     const panels = document.querySelectorAll(".tab-panel");
+
+    function activateTab(name) {
+      tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      panels.forEach((p) => p.classList.toggle("active", p.id === "tab-" + name));
+      if (name === "results") loadResults();
+    }
+
     tabButtons.forEach((button) => {
-      button.addEventListener("click", () => {
-        tabButtons.forEach((b) => b.classList.remove("active"));
-        panels.forEach((p) => p.classList.remove("active"));
-        button.classList.add("active");
-        document.getElementById("tab-" + button.dataset.tab).classList.add("active");
-      });
+      button.addEventListener("click", () => activateTab(button.dataset.tab));
     });
+
+    // ---------- shared helpers ----------
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function formatNumber(value, digits = 3) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n.toFixed(digits) : "—";
+    }
+
+    function changePill(value) {
+      const n = Number(value);
+      let cls = "neutral";
+      if (n < -0.05) cls = "good";
+      else if (n > 0.05) cls = "bad";
+      const sign = n > 0 ? "+" : "";
+      return `<span class="pill ${cls}">${sign}${n.toFixed(1)}%</span>`;
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      let data = {};
+      try {
+        data = await response.json();
+      } catch (err) {
+        data = { error: "Invalid response from server" };
+      }
+      if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+      return data;
+    }
+
+    // ---------- results tab ----------
+    const resultsState = { loaded: false, loading: false, rows: [], summary: [] };
+    const scenarioFilter = document.getElementById("filter-scenario");
+    const policyFilter = document.getElementById("filter-policy");
+
+    function showResultsError(message) {
+      document.getElementById("results-error").innerHTML =
+        `<div class="error-box">${escapeHtml(message)}</div>`;
+    }
+
+    function renderSummaryTable() {
+      const rows = resultsState.summary;
+      if (!rows.length) {
+        document.getElementById("summary-table").innerHTML =
+          '<p class="muted-note">No summary data available. Run <code>python make_tables.py</code>.</p>';
+        return;
+      }
+      const metrics = [
+        ["mean_ms", "Mean delay"],
+        ["p95_ms", "p95 delay"],
+        ["p99_ms", "p99 delay"],
+      ];
+      let html = `<div class="table-wrap"><table><thead><tr>
+        <th>Scenario</th><th>Metric</th><th class="num">Shortest own queue (ms)</th>
+        <th class="num">MLO-Adapt v3 (ms)</th><th class="num">Change</th>
+      </tr></thead><tbody>`;
+      rows.forEach((row) => {
+        metrics.forEach(([key, label], index) => {
+          const before = row[`${key}_baseline`];
+          const after = row[`${key}_v3`];
+          const change = row[`${key}_change_percent`];
+          html += "<tr>";
+          if (index === 0) {
+            html += `<td rowspan="3" style="vertical-align:top;font-weight:600">${escapeHtml(row.scenario)}</td>`;
+          }
+          html += `<td>${label}</td>
+            <td class="num">${formatNumber(before)}</td>
+            <td class="num"><strong>${formatNumber(after)}</strong></td>
+            <td class="num">${changePill(change)}</td></tr>`;
+        });
+      });
+      html += "</tbody></table></div>";
+      document.getElementById("summary-table").innerHTML = html;
+    }
+
+    function renderResultsTable() {
+      const scenario = scenarioFilter.value;
+      const policy = policyFilter.value;
+      const rows = resultsState.rows.filter((row) =>
+        (scenario === "all" || row.scenario === scenario) &&
+        (policy === "all" || row.policy === policy));
+      if (!rows.length) {
+        document.getElementById("results-table").innerHTML =
+          '<p class="muted-note" style="padding:12px">No rows match these filters.</p>';
+        return;
+      }
+      let html = `<table><thead><tr>
+        <th>Scenario</th><th>Policy</th>
+        <th class="num">Mean ms</th><th class="num">p95 ms</th><th class="num">p99 ms</th>
+        <th class="num">Jitter ms</th><th class="num">Retries/pkt</th>
+        <th class="num">Delivery</th><th class="num">Mbps</th><th class="num">Switches/s</th>
+      </tr></thead><tbody>`;
+      rows.forEach((row) => {
+        let rowClass = "";
+        if (row.policy === "MLO-Adapt v3") rowClass = "row-v3";
+        else if (row.policy === "Shortest own queue") rowClass = "row-baseline";
+        let policyLabel = escapeHtml(row.policy);
+        if (row.policy.startsWith("Oracle")) {
+          policyLabel += ' <span class="pill oracle">oracle</span>';
+        }
+        html += `<tr class="${rowClass}">
+          <td>${escapeHtml(row.scenario)}</td>
+          <td>${policyLabel}</td>
+          <td class="num">${formatNumber(row.mean_ms)}</td>
+          <td class="num">${formatNumber(row.p95_ms)}</td>
+          <td class="num">${formatNumber(row.p99_ms)}</td>
+          <td class="num">${formatNumber(row.jitter_ms)}</td>
+          <td class="num">${formatNumber(row.retries_per_packet)}</td>
+          <td class="num">${formatNumber(row.delivery_ratio, 4)}</td>
+          <td class="num">${formatNumber(row.throughput_mbps, 2)}</td>
+          <td class="num">${formatNumber(row.switches_per_s, 1)}</td>
+        </tr>`;
+      });
+      html += "</tbody></table>";
+      document.getElementById("results-table").innerHTML = html;
+    }
+
+    function fillFilterOptions(rows) {
+      const scenarios = [...new Set(rows.map((row) => row.scenario))];
+      const policies = [...new Set(rows.map((row) => row.policy))];
+      scenarioFilter.innerHTML = '<option value="all">All scenarios</option>' +
+        scenarios.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      policyFilter.innerHTML = '<option value="all">All policies</option>' +
+        policies.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+    }
+
+    async function loadResults() {
+      if (resultsState.loaded || resultsState.loading) return;
+      resultsState.loading = true;
+      document.getElementById("results-error").innerHTML = "";
+      try {
+        const [resultsData, summaryData] = await Promise.all([
+          fetchJson("/api/results"),
+          fetchJson("/api/summary"),
+        ]);
+        resultsState.rows = resultsData.rows || [];
+        resultsState.summary = summaryData.rows || [];
+        resultsState.loaded = true;
+        fillFilterOptions(resultsState.rows);
+        renderSummaryTable();
+        renderResultsTable();
+      } catch (error) {
+        showResultsError(error.message);
+      } finally {
+        resultsState.loading = false;
+      }
+    }
+
+    scenarioFilter.addEventListener("change", renderResultsTable);
+    policyFilter.addEventListener("change", renderResultsTable);
   </script>
 </body>
 </html>

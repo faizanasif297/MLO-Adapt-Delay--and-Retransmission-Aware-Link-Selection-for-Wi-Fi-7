@@ -25,6 +25,22 @@ STATIC_FILES = {
 }
 
 
+def read_csv_rows(filename):
+    """Read a CSV file from the project folder as a list of dictionaries."""
+    path = os.path.join(BASE_DIR, filename)
+    if not os.path.isfile(path):
+        return None
+    with open(path, newline="", encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    for row in rows:
+        for key, value in list(row.items()):
+            try:
+                row[key] = float(value) if ("." in value or "e" in value.lower()) else int(value)
+            except (TypeError, ValueError):
+                pass
+    return rows
+
+
 class DemoHandler(BaseHTTPRequestHandler):
     """Serve the dashboard page, CSV data as JSON and the result images."""
 
@@ -62,6 +78,18 @@ class DemoHandler(BaseHTTPRequestHandler):
                 "summary": os.path.isfile(os.path.join(BASE_DIR, "results_summary.csv")),
                 "load_sweep": os.path.isfile(os.path.join(BASE_DIR, "load_sweep.csv")),
             })
+        elif path == "/api/results":
+            rows = read_csv_rows("results.csv")
+            if rows is None:
+                self.send_json({"error": "results.csv not found. Run python run_experiments.py first."}, status=404)
+            else:
+                self.send_json({"rows": rows})
+        elif path == "/api/summary":
+            rows = read_csv_rows("results_summary.csv")
+            if rows is None:
+                self.send_json({"error": "results_summary.csv not found. Run python make_tables.py first."}, status=404)
+            else:
+                self.send_json({"rows": rows})
         elif path in STATIC_FILES:
             filename, content_type = STATIC_FILES[path]
             self.send_file(filename, content_type)
