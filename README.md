@@ -28,6 +28,7 @@ Takes about 1 to 2 minutes. It prints one line per scenario and policy and write
 - `python make_tables.py`: compares v3 with the shortest own queue baseline and writes `results_summary.csv`
 - `python confirm_seeds.py`: checks v3 against v2 on seeds 31-50 that were not used for tuning or reporting
 - `python confirm_seeds.py > seed_check.txt`: saves that check to a text file (optional)
+- `python load_sweep.py`: sweeps offered traffic load (500-5000 packets/s) and writes `load_sweep.csv` and `load_sweep.png` (about 1.5 minutes)
 
 ## 6. Expected output
 `run_experiments.py` prints 35 lines (5 scenarios x 7 policies) with mean, p95 and p99 delay in ms, jitter, retries per packet, delivery ratio, throughput in Mbps and link switches per second. It writes `results.csv` and `results_figure.png`.
@@ -39,5 +40,5 @@ Seeds 1-10 were used for tuning and seeds 11-30 are reported. Running `python ru
 - `mlo_simulator.py`: links, retransmission model, baseline schedulers, MLO-Adapt v1, simulation loop
 - `new_schedulers.py`: shortest own queue, MLO-Adapt v2 and v3
 - `run_experiments.py`: scenarios, metrics, table and figure
-- `ablation.py`, `make_tables.py`, `confirm_seeds.py`: extra checks
-- `results.csv`, `results_figure.png`, `results_summary.csv`, `seed_check.txt`: outputs from the current code
+- `ablation.py`, `make_tables.py`, `confirm_seeds.py`, `load_sweep.py`: extra checks and load sweep
+- `results.csv`, `results_figure.png`, `results_summary.csv`, `seed_check.txt`, `load_sweep.csv`, `load_sweep.png`: outputs from the current code
