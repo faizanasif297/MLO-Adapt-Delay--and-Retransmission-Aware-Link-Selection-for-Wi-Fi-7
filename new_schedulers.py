@@ -1,7 +1,15 @@
+"""Queue-aware link selection schedulers (shortest own queue, MLO-Adapt v2/v3)."""
+
 from collections import deque
 
 
 class OwnQueueScheduler:
+    """Send each packet to the link with the fewest own outstanding packets.
+
+    This is the realistic baseline: it only uses information a real device has,
+    namely how many of its own packets are still waiting on each link.
+    """
+
     name = "Shortest own queue"
 
     def __init__(self, link_count, random_generator):
@@ -20,6 +28,17 @@ class OwnQueueScheduler:
 
 
 class MloAdaptV2Scheduler:
+    """MLO-Adapt v2: queue-aware score plus probing of stale links.
+
+    For each link i the score is:
+        (packets waiting on link i + 1) * measured time per packet
+        * (1 + retry_weight * average retries)
+
+    A link that has not been used for probe_interval seconds is tried once so
+    that its delay estimate does not go stale. Near-equal links (within
+    tie_margin) are split randomly instead of always picking the first one.
+    """
+
     name = "MLO-Adapt v2"
 
     def __init__(self, link_count, random_generator, retry_weight=0.5, smoothing=0.1,
@@ -32,6 +51,8 @@ class MloAdaptV2Scheduler:
         self.packet_time_ms = [0.2] * link_count
         self.average_retries = [0.0] * link_count
         self.last_used = [0.0] * link_count
+        # positions[i] holds the queue position (1 = next to finish) of each
+        # packet we have sent to link i but whose feedback has not arrived yet.
         self.positions = [deque() for _ in range(link_count)]
 
     def score(self, i):
@@ -39,6 +60,7 @@ class MloAdaptV2Scheduler:
         return waiting * self.packet_time_ms[i] * (1 + self.retry_weight * self.average_retries[i])
 
     def choose_link(self, time_now, links):
+        # Probe an idle link if its estimate has not been refreshed recently.
         stale = [i for i in range(len(links))
                  if not self.positions[i] and time_now - self.last_used[i] > self.probe_interval]
         if stale:
@@ -54,6 +76,7 @@ class MloAdaptV2Scheduler:
     def observe(self, link_index, delay, retries):
         a = self.smoothing
         position = self.positions[link_index].popleft()
+        # Divide by the queue position to estimate the time for one packet.
         self.packet_time_ms[link_index] = ((1 - a) * self.packet_time_ms[link_index]
                                            + a * delay * 1000 / position)
         self.average_retries[link_index] = (1 - a) * self.average_retries[link_index] + a * retries
@@ -66,6 +89,7 @@ class MloAdaptV3Scheduler:
     good link's queue grows. The growing queue raises the good link's score until the
     other link looks worth trying again, so no separate probing is needed.
     """
+
     name = "MLO-Adapt v3"
 
     def __init__(self, link_count, random_generator, retry_weight=0.5, smoothing=0.1,

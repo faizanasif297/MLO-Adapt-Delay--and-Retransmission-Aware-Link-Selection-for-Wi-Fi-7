@@ -1,3 +1,10 @@
+"""Two-link Wi-Fi 7 MLO simulator and baseline schedulers.
+
+Each link is modelled as a single server with 802.11-style random backoff,
+fixed PHY overhead and up to MAXIMUM_RETRIES retransmissions. The foreground
+flow and the background traffic on each link share that link's queue.
+"""
+
 import heapq
 import random
 
@@ -11,10 +18,13 @@ MAXIMUM_CONTENTION_WINDOW = 1023
 
 
 class WirelessLink:
+    """One wireless link with time-varying background load and loss."""
+
     def __init__(self, condition_segments, random_generator):
+        # Each segment is (start, end, background_rate, loss_probability).
         self.condition_segments = condition_segments
         self.random_generator = random_generator
-        self.busy_until = 0.0
+        self.busy_until = 0.0  # time when the last queued transmission finishes
 
     def loss_probability_at(self, time_now):
         for start, end, background_rate, loss_probability in self.condition_segments:
@@ -23,19 +33,23 @@ class WirelessLink:
         return 0.0
 
     def transmit(self, arrival_time):
+        """Queue one packet and return (finish_time, retries, delivered)."""
         start_time = max(arrival_time, self.busy_until)
         loss_probability = self.loss_probability_at(start_time)
         contention_window = INITIAL_CONTENTION_WINDOW
         busy_time = 0.0
         retries = 0
         delivered = False
+        # First attempt plus up to MAXIMUM_RETRIES retries.
         for attempt in range(MAXIMUM_RETRIES + 1):
+            # Random backoff, then PHY overhead and serialisation time.
             backoff = self.random_generator.uniform(0, contention_window) * SLOT_TIME_SECONDS
             busy_time += backoff + PHY_OVERHEAD_SECONDS + PACKET_BITS / LINK_RATE_BITS_PER_SECOND
             if self.random_generator.random() >= loss_probability:
                 delivered = True
                 break
             retries += 1
+            # Exponential backoff, capped at MAXIMUM_CONTENTION_WINDOW.
             contention_window = min(2 * contention_window + 1, MAXIMUM_CONTENTION_WINDOW)
         finish_time = start_time + busy_time
         self.busy_until = finish_time
@@ -43,6 +57,8 @@ class WirelessLink:
 
 
 class RoundRobinScheduler:
+    """Send packets to links in a fixed rotation."""
+
     name = "Round-robin"
 
     def __init__(self, link_count, random_generator):
@@ -59,6 +75,8 @@ class RoundRobinScheduler:
 
 
 class StaticSplitScheduler:
+    """Pick a link uniformly at random for every packet."""
+
     name = "Static split"
 
     def __init__(self, link_count, random_generator):
@@ -73,6 +91,12 @@ class StaticSplitScheduler:
 
 
 class EarliestAvailableScheduler:
+    """Pick the link that will be free first.
+
+    This is an oracle baseline: busy_until already includes background traffic
+    and retries that have not happened yet, which a real device cannot know.
+    """
+
     name = "Oracle earliest-available"
 
     def __init__(self, link_count, random_generator):
@@ -89,6 +113,13 @@ class EarliestAvailableScheduler:
 
 
 class MloAdaptScheduler:
+    """MLO-Adapt v1: score links by smoothed delay and retry count.
+
+    Uses a 20% switch margin and a 50 ms minimum dwell time so that the flow
+    does not move between links too often. This is the version described in
+    the proposal; v2 and v3 in new_schedulers.py use a queue-aware score.
+    """
+
     name = "MLO-Adapt"
 
     def __init__(self, link_count, random_generator, delay_weight=1.0, retry_weight=2.0,
@@ -108,6 +139,7 @@ class MloAdaptScheduler:
                 + self.retry_weight * self.average_retries[link_index])
 
     def observe(self, link_index, delay, retries):
+        # Exponential moving averages from completed packets only.
         a = self.smoothing
         self.average_delay_ms[link_index] = (1 - a) * self.average_delay_ms[link_index] + a * delay * 1000
         self.average_retries[link_index] = (1 - a) * self.average_retries[link_index] + a * retries
@@ -124,6 +156,7 @@ class MloAdaptScheduler:
 
 
 def poisson_arrivals(rate, start, end, random_generator):
+    """Return sorted Poisson arrival times in [start, end)."""
     arrival_times = []
     if rate <= 0:
         return arrival_times
@@ -136,7 +169,10 @@ def poisson_arrivals(rate, start, end, random_generator):
 
 
 def run_simulation(scenario, scheduler_class, seed, duration, foreground_rate):
+    """Run one simulation seed and return delay, retry and switch statistics."""
     traffic_generator = random.Random(seed)
+    # Each link gets its own RNG so that its background traffic and retries are
+    # independent of the other link, while the foreground arrivals are shared.
     links = [WirelessLink(segments, random.Random(seed * 100 + index + 1))
              for index, segments in enumerate(scenario)]
     scheduler = scheduler_class(len(links), random.Random(seed + 5000))
@@ -147,6 +183,8 @@ def run_simulation(scenario, scheduler_class, seed, duration, foreground_rate):
             events += [(t, False, link_index) for t in poisson_arrivals(background_rate, start, end, traffic_generator)]
     events.sort()
 
+    # Feedback is delivered only when the packet's transmission has finished,
+    # so the scheduler cannot see a packet's delay or retries before then.
     pending_feedback = []
     arrival_times, delays_ms, chosen_links = [], [], []
     sent_count = 0
