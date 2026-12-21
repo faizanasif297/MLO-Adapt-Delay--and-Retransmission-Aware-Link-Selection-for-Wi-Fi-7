@@ -130,11 +130,44 @@
     .figure-img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border); display: block; }
     .error-box { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; border-radius: 12px; padding: 14px 16px; margin-top: 12px; font-size: 13.5px; }
     .muted-note { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+    .run-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .run-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    .btn-primary {
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(120deg, #17325e, #2563eb);
+      border: none;
+      border-radius: 10px;
+      padding: 9px 18px;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.55; cursor: wait; transform: none; }
+    .status-line { color: var(--muted); font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .live-result { display: none; }
+    .live-result.visible { display: block; }
+    .compare-card .big { font-size: 30px; font-weight: 800; line-height: 1.1; color: var(--navy); }
+    .compare-card .big.good { color: #0f766e; }
+    .compare-card .big.bad { color: #b91c1c; }
+    .compare-card .big.neutral { color: #475569; }
+    .compare-card .label { color: var(--muted); font-size: 12.5px; margin-top: 6px; line-height: 1.45; }
+    .compare-card h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
+    .bar-track { background: #e8eef7; border-radius: 999px; height: 6px; width: 92px; overflow: hidden; margin-top: 4px; margin-left: auto; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #0f8b8d); }
+    tr.row-v3 .bar-fill { background: linear-gradient(90deg, #0f766e, #14b8a6); }
+    tr.row-baseline .bar-fill { background: linear-gradient(90deg, #d97706, #f59e0b); }
+    tr.row-oracle .bar-fill { background: linear-gradient(90deg, #6d28d9, #a78bfa); }
     footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 0 26px; }
     @media (max-width: 900px) {
       .hero { grid-template-columns: 1fr; }
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-2 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -248,7 +281,47 @@
     </section>
 
     <section class="tab-panel" id="tab-live">
-      <div class="placeholder">Live demo view is ready for the next dashboard step.</div>
+      <div class="section-head">
+        <div>
+          <h2>Live Demo — run a fresh simulation</h2>
+          <p>Runs the same Python simulator for the selected scenario and shows all 7 policies side by side.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="run-form">
+          <label>Scenario
+            <select id="live-scenario">
+              <option value="Symmetric load">Symmetric load</option>
+              <option value="Unequal interference" selected>Unequal interference</option>
+              <option value="Dynamic load changes">Dynamic load changes</option>
+              <option value="High load">High load</option>
+              <option value="High loss">High loss</option>
+            </select>
+          </label>
+          <label>Seeds
+            <select id="live-seeds">
+              <option value="1">1 seed (fastest)</option>
+              <option value="3" selected>3 seeds</option>
+              <option value="5">5 seeds</option>
+              <option value="10">10 seeds</option>
+            </select>
+          </label>
+          <button id="live-run" class="btn-primary">Run simulation</button>
+        </div>
+        <p class="muted-note" id="live-scenario-note"></p>
+        <div id="live-status" class="status-line"></div>
+        <div id="live-error"></div>
+      </div>
+
+      <div id="live-result" class="live-result">
+        <div class="grid-3" id="live-cards"></div>
+        <div class="card" style="margin-top:16px">
+          <h3>Per-policy results</h3>
+          <div class="table-wrap" id="live-table"></div>
+          <p class="muted-note" id="live-footnote"></p>
+        </div>
+      </div>
     </section>
 
     <section class="tab-panel" id="tab-load">
@@ -295,8 +368,8 @@
       return `<span class="pill ${cls}">${sign}${n.toFixed(1)}%</span>`;
     }
 
-    async function fetchJson(url) {
-      const response = await fetch(url);
+    async function fetchJson(url, options) {
+      const response = await fetch(url, options);
       let data = {};
       try {
         data = await response.json();
@@ -427,6 +500,120 @@
 
     scenarioFilter.addEventListener("change", renderResultsTable);
     policyFilter.addEventListener("change", renderResultsTable);
+
+    // ---------- live demo tab ----------
+    const liveScenario = document.getElementById("live-scenario");
+    const liveSeeds = document.getElementById("live-seeds");
+    const liveRunButton = document.getElementById("live-run");
+    const liveStatus = document.getElementById("live-status");
+    const liveError = document.getElementById("live-error");
+    const liveResult = document.getElementById("live-result");
+    const LIVE_NOTES = {
+      "Symmetric load": "Both links clean (300 pkt/s background, 2% loss), foreground 1500 pkt/s for 10 s.",
+      "Unequal interference": "Link 1 clean (300 pkt/s, 2% loss), link 2 interfered (2500 pkt/s, 15% loss), foreground 1500 pkt/s for 10 s.",
+      "Dynamic load changes": "Interference moves between links over a 20 s run, foreground 1500 pkt/s.",
+      "High load": "Unequal links with heavy foreground load of 4000 pkt/s for 10 s.",
+      "High loss": "Link 1 clean, link 2 has 40% loss and 2000 pkt/s background, foreground 1500 pkt/s for 10 s.",
+    };
+
+    function updateLiveNote() {
+      document.getElementById("live-scenario-note").textContent = LIVE_NOTES[liveScenario.value] || "";
+    }
+    liveScenario.addEventListener("change", updateLiveNote);
+    updateLiveNote();
+
+    function signedPercent(value) {
+      const n = Number(value);
+      const sign = n > 0 ? "+" : "";
+      return `${sign}${n.toFixed(1)}%`;
+    }
+
+    function renderLiveResult(data) {
+      const rows = data.rows;
+      const byPolicy = Object.fromEntries(rows.map((row) => [row.policy, row]));
+      const baseline = byPolicy["Shortest own queue"];
+      const proposed = byPolicy["MLO-Adapt v3"];
+      const oracle = byPolicy["Oracle earliest-available"];
+      const comparison = data.comparison;
+
+      const cardClass = (value) => (value < -0.5 ? "good" : value > 0.5 ? "bad" : "neutral");
+      document.getElementById("live-cards").innerHTML = `
+        <div class="card compare-card">
+          <h3>p95 delay vs baseline</h3>
+          <div class="big ${cardClass(comparison.p95_change_percent)}">${signedPercent(comparison.p95_change_percent)}</div>
+          <div class="label">Shortest own queue ${formatNumber(baseline.p95_ms)} ms → MLO-Adapt v3 ${formatNumber(proposed.p95_ms)} ms</div>
+        </div>
+        <div class="card compare-card">
+          <h3>p99 delay vs baseline</h3>
+          <div class="big ${cardClass(comparison.p99_change_percent)}">${signedPercent(comparison.p99_change_percent)}</div>
+          <div class="label">Shortest own queue ${formatNumber(baseline.p99_ms)} ms → MLO-Adapt v3 ${formatNumber(proposed.p99_ms)} ms</div>
+        </div>
+        <div class="card compare-card">
+          <h3>v3 vs oracle upper bound</h3>
+          <div class="big neutral">${formatNumber(proposed.p95_ms)} ms</div>
+          <div class="label">v3 p95 delay. Oracle (future knowledge): ${formatNumber(oracle.p95_ms)} ms p95 / ${formatNumber(oracle.p99_ms)} ms p99.</div>
+        </div>`;
+
+      const maxP95 = Math.max(...rows.map((row) => row.p95_ms), 0.001);
+      const maxP99 = Math.max(...rows.map((row) => row.p99_ms), 0.001);
+      const bar = (value, max) => {
+        const width = Math.max(4, Math.min(100, (value / max) * 100));
+        return `<div class="bar-track"><div class="bar-fill" style="width:${width.toFixed(1)}%"></div></div>`;
+      };
+
+      let html = `<table><thead><tr>
+        <th>Policy</th><th class="num">Mean ms</th><th class="num">p95 ms</th><th class="num">p99 ms</th>
+        <th class="num">Retries/pkt</th><th class="num">Mbps</th><th class="num">Switches/s</th>
+      </tr></thead><tbody>`;
+      rows.forEach((row) => {
+        let rowClass = "";
+        let policyLabel = escapeHtml(row.policy);
+        if (row.policy === "MLO-Adapt v3") rowClass = "row-v3";
+        else if (row.policy === "Shortest own queue") rowClass = "row-baseline";
+        else if (row.policy.startsWith("Oracle")) {
+          rowClass = "row-oracle";
+          policyLabel += ' <span class="pill oracle">oracle</span>';
+        }
+        html += `<tr class="${rowClass}">
+          <td>${policyLabel}</td>
+          <td class="num">${formatNumber(row.mean_ms)}</td>
+          <td class="num">${formatNumber(row.p95_ms)}${bar(row.p95_ms, maxP95)}</td>
+          <td class="num">${formatNumber(row.p99_ms)}${bar(row.p99_ms, maxP99)}</td>
+          <td class="num">${formatNumber(row.retries_per_packet)}</td>
+          <td class="num">${formatNumber(row.throughput_mbps, 2)}</td>
+          <td class="num">${formatNumber(row.switches_per_s, 1)}</td>
+        </tr>`;
+      });
+      html += "</tbody></table>";
+      document.getElementById("live-table").innerHTML = html;
+      document.getElementById("live-footnote").textContent =
+        `Scenario: ${data.scenario} · ${data.duration} s · ${data.rate_packets_per_s} pkt/s · seeds ${data.seeds.join(", ")}. ` +
+        "Bars are scaled to the largest p95 / p99 in this run.";
+      liveResult.classList.add("visible");
+    }
+
+    liveRunButton.addEventListener("click", async () => {
+      liveError.innerHTML = "";
+      liveResult.classList.remove("visible");
+      liveRunButton.disabled = true;
+      liveStatus.textContent = `Running ${liveScenario.value} on ${liveSeeds.value} seed(s)…`;
+      try {
+        const data = await fetchJson("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scenario: liveScenario.value, seeds: Number(liveSeeds.value) }),
+        });
+        renderLiveResult(data);
+        liveStatus.textContent =
+          `Finished in ${data.elapsed_seconds.toFixed(2)} s · seeds ${data.seeds.join(", ")} · ` +
+          `${data.rate_packets_per_s} pkt/s · ${data.duration} s run.`;
+      } catch (error) {
+        liveStatus.textContent = "";
+        liveError.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+      } finally {
+        liveRunButton.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>

@@ -11,9 +11,14 @@ a small live simulation using the project modules.
 import csv
 import json
 import os
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+
+from mlo_simulator import (run_simulation, RoundRobinScheduler, StaticSplitScheduler,
+                           EarliestAvailableScheduler, MloAdaptScheduler, PACKET_BITS)
+from new_schedulers import OwnQueueScheduler, MloAdaptV2Scheduler, MloAdaptV3Scheduler
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 HOST = "127.0.0.1"
@@ -23,6 +28,78 @@ STATIC_FILES = {
     "/results_figure.png": ("results_figure.png", "image/png"),
     "/load_sweep.png": ("load_sweep.png", "image/png"),
 }
+
+# Same scenarios as run_experiments.py, used by the live demo endpoint.
+CLEAN = (300, 0.02)
+INTERFERED = (2500, 0.15)
+LOSSY = (2000, 0.40)
+LIVE_SCENARIOS = {
+    "Symmetric load": (10, [[(0, 10, *CLEAN)], [(0, 10, *CLEAN)]], 1500),
+    "Unequal interference": (10, [[(0, 10, *CLEAN)], [(0, 10, *INTERFERED)]], 1500),
+    "Dynamic load changes": (20, [
+        [(0, 12, *CLEAN), (12, 17, *INTERFERED), (17, 20, *CLEAN)],
+        [(0, 5, *CLEAN), (5, 10, *INTERFERED), (10, 20, *CLEAN)]], 1500),
+    "High load": (10, [[(0, 10, *CLEAN)], [(0, 10, *INTERFERED)]], 4000),
+    "High loss": (10, [[(0, 10, *CLEAN)], [(0, 10, *LOSSY)]], 1500),
+}
+LIVE_SCHEDULERS = [RoundRobinScheduler, StaticSplitScheduler, EarliestAvailableScheduler,
+                   OwnQueueScheduler, MloAdaptScheduler, MloAdaptV2Scheduler, MloAdaptV3Scheduler]
+
+
+def percentile(values, q):
+    """Percentile with linear interpolation (same as numpy.percentile default)."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * q / 100.0
+    low = int(position)
+    high = min(low + 1, len(ordered) - 1)
+    fraction = position - low
+    return ordered[low] + (ordered[high] - ordered[low]) * fraction
+
+
+def run_live_demo(scenario_name, seed_count):
+    """Run all policies on a small fresh seed set and return summary rows."""
+    if scenario_name not in LIVE_SCENARIOS:
+        raise ValueError(f"Unknown scenario: {scenario_name}")
+    seed_count = max(1, min(int(seed_count), 10))
+    duration, scenario, rate = LIVE_SCENARIOS[scenario_name]
+    seeds = list(range(11, 11 + seed_count))
+    started = time.perf_counter()
+    rows = []
+    for scheduler_class in LIVE_SCHEDULERS:
+        runs = [run_simulation(scenario, scheduler_class, seed, duration, rate) for seed in seeds]
+        rows.append({
+            "policy": scheduler_class.name,
+            "mean_ms": round(sum(sum(r["delays_ms"]) / len(r["delays_ms"]) for r in runs) / len(runs), 4),
+            "p95_ms": round(sum(percentile(r["delays_ms"], 95) for r in runs) / len(runs), 4),
+            "p99_ms": round(sum(percentile(r["delays_ms"], 99) for r in runs) / len(runs), 4),
+            "retries_per_packet": round(sum(r["retries"] / r["sent"] for r in runs) / len(runs), 4),
+            "throughput_mbps": round(sum(r["delivered"] * PACKET_BITS / r["duration"] / 1e6 for r in runs) / len(runs), 3),
+            "switches_per_s": round(sum(r["switches"] / r["duration"] for r in runs) / len(runs), 2),
+        })
+    elapsed = round(time.perf_counter() - started, 2)
+    by_policy = {row["policy"]: row for row in rows}
+    baseline = by_policy["Shortest own queue"]
+    proposed = by_policy["MLO-Adapt v3"]
+    oracle = by_policy["Oracle earliest-available"]
+    comparison = {
+        "baseline": baseline["policy"],
+        "p95_change_percent": round((proposed["p95_ms"] - baseline["p95_ms"]) / baseline["p95_ms"] * 100, 1),
+        "p99_change_percent": round((proposed["p99_ms"] - baseline["p99_ms"]) / baseline["p99_ms"] * 100, 1),
+        "mean_change_percent": round((proposed["mean_ms"] - baseline["mean_ms"]) / baseline["mean_ms"] * 100, 1),
+        "oracle_p95_ms": oracle["p95_ms"],
+        "oracle_p99_ms": oracle["p99_ms"],
+    }
+    return {
+        "scenario": scenario_name,
+        "seeds": seeds,
+        "duration": duration,
+        "rate_packets_per_s": rate,
+        "elapsed_seconds": elapsed,
+        "rows": rows,
+        "comparison": comparison,
+    }
 
 
 def read_csv_rows(filename):
@@ -95,6 +172,23 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_file(filename, content_type)
         else:
             self.send_json({"error": "not found"}, status=404)
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        if path != "/api/run":
+            self.send_json({"error": "not found"}, status=404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length) if length else b"{}"
+            payload = json.loads(body.decode("utf-8"))
+            result = run_live_demo(payload.get("scenario", "Unequal interference"),
+                                   payload.get("seeds", 3))
+            self.send_json(result)
+        except (ValueError, json.JSONDecodeError) as error:
+            self.send_json({"error": str(error)}, status=400)
+        except Exception as error:
+            self.send_json({"error": f"Simulation failed: {error}"}, status=500)
 
     def log_message(self, format, *args):
         # Keep the terminal quiet except for real errors.
