@@ -506,14 +506,24 @@
     }
 
     async function fetchJson(url, options) {
-      const response = await fetch(url, options);
+      let response;
+      try {
+        response = await fetch(url, options);
+      } catch (err) {
+        throw new Error("Could not reach the dashboard server. Make sure python demo_ui.py is still running in its terminal.");
+      }
       let data = {};
       try {
         data = await response.json();
       } catch (err) {
         data = { error: "Invalid response from server" };
       }
-      if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+      if (!response.ok) {
+        if (response.status === 404 && data.error === "not found") {
+          throw new Error("This server is running an old copy of demo_ui.py without the live load point. Stop it with Ctrl+C and run python demo_ui.py again.");
+        }
+        throw new Error(data.error || `Request failed (${response.status})`);
+      }
       return data;
     }
 
