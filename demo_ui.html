@@ -377,6 +377,40 @@
 
       <div id="load-error"></div>
 
+      <div class="card">
+        <h3 style="margin:0 0 4px">Live point check</h3>
+        <p class="muted-note" style="margin-top:0">The figure and table below come from the saved <code>load_sweep.py</code> run on seeds 11-20, so they stay fixed. Use this form to recompute one point live and watch the numbers change with the offered load.</p>
+        <div class="run-form">
+          <label>Scenario
+            <select id="load-point-scenario">
+              <option value="Unequal interference" selected>Unequal interference</option>
+              <option value="Symmetric load">Symmetric load</option>
+            </select>
+          </label>
+          <label>Offered load
+            <select id="load-point-rate">
+              <option value="500">6 Mbps (500 pkt/s)</option>
+              <option value="1000">12 Mbps (1000 pkt/s)</option>
+              <option value="1500">18 Mbps (1500 pkt/s)</option>
+              <option value="2000">24 Mbps (2000 pkt/s)</option>
+              <option value="3000">36 Mbps (3000 pkt/s)</option>
+              <option value="4000" selected>48 Mbps (4000 pkt/s)</option>
+              <option value="5000">60 Mbps (5000 pkt/s)</option>
+            </select>
+          </label>
+          <label>Seeds
+            <select id="load-point-seeds">
+              <option value="1" selected>1 seed (fastest)</option>
+              <option value="3">3 seeds</option>
+            </select>
+          </label>
+          <button id="load-point-run" class="btn-primary">Run point</button>
+        </div>
+        <div id="load-point-status" class="status-line"></div>
+        <div id="load-point-error"></div>
+        <div class="grid-3" id="load-point-cards" style="margin-top:12px"></div>
+      </div>
+
       <div class="grid-3" id="load-cards"></div>
 
       <div class="card" style="margin-top:16px">
@@ -841,6 +875,65 @@
 
     loadScenarioFilter.addEventListener("change", renderLoadTable);
     loadPolicyFilter.addEventListener("change", renderLoadTable);
+
+    // ---------- live load point ----------
+    const loadPointScenario = document.getElementById("load-point-scenario");
+    const loadPointRate = document.getElementById("load-point-rate");
+    const loadPointSeeds = document.getElementById("load-point-seeds");
+    const loadPointButton = document.getElementById("load-point-run");
+    const loadPointStatus = document.getElementById("load-point-status");
+    const loadPointError = document.getElementById("load-point-error");
+
+    function renderLoadPoint(data) {
+      const byPolicy = Object.fromEntries(data.rows.map((row) => [row.policy, row]));
+      const baseline = byPolicy["Shortest own queue"];
+      const proposed = byPolicy["MLO-Adapt v3"];
+      const oracle = byPolicy["Oracle earliest-available"];
+      const comparison = data.comparison;
+      const cardClass = (value) => (value < -0.5 ? "good" : value > 0.5 ? "bad" : "neutral");
+      document.getElementById("load-point-cards").innerHTML = `
+        <div class="card compare-card">
+          <h3>${escapeHtml(data.scenario)} at ${formatNumber(data.offered_load_mbps, 0)} Mbps</h3>
+          <div class="big ${cardClass(comparison.p95_change_percent)}">${formatNumber(proposed.p95_ms, 2)} ms</div>
+          <div class="label">v3 p95 delay against ${formatNumber(baseline.p95_ms, 2)} ms for shortest own queue (${signedPercent(comparison.p95_change_percent)}); oracle ${formatNumber(oracle.p95_ms, 2)} ms.</div>
+        </div>
+        <div class="card compare-card">
+          <h3>p99 delay</h3>
+          <div class="big ${cardClass(comparison.p99_change_percent)}">${signedPercent(comparison.p99_change_percent)}</div>
+          <div class="label">v3 ${formatNumber(proposed.p99_ms, 2)} ms against ${formatNumber(baseline.p99_ms, 2)} ms for shortest own queue; oracle ${formatNumber(oracle.p99_ms, 2)} ms.</div>
+        </div>
+        <div class="card compare-card">
+          <h3>Throughput</h3>
+          <div class="big neutral">${formatNumber(proposed.throughput_mbps, 1)} Mbps</div>
+          <div class="label">Delivered by v3 out of ${formatNumber(data.offered_load_mbps, 1)} Mbps offered; delivery ratio ${formatNumber(proposed.delivery_ratio, 4)}.</div>
+        </div>`;
+    }
+
+    loadPointButton.addEventListener("click", async () => {
+      loadPointError.innerHTML = "";
+      loadPointButton.disabled = true;
+      loadPointStatus.textContent = `Running ${loadPointScenario.value} at ${loadPointRate.value} pkt/s...`;
+      try {
+        const data = await fetchJson("/api/load-point", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scenario: loadPointScenario.value,
+            rate: Number(loadPointRate.value),
+            seeds: Number(loadPointSeeds.value),
+          }),
+        });
+        renderLoadPoint(data);
+        loadPointStatus.textContent =
+          `Finished in ${data.elapsed_seconds.toFixed(2)} s - ${data.rate_packets_per_s} pkt/s, ` +
+          `${data.duration} s run, seeds ${data.seeds.join(", ")}.`;
+      } catch (error) {
+        loadPointStatus.textContent = "";
+        loadPointError.innerHTML = `<div class="error-box">${escapeHtml(error.message)}</div>`;
+      } finally {
+        loadPointButton.disabled = false;
+      }
+    });
 
     loadHealthStatus();
     activateTab(location.hash.replace("#", "") || "overview", false);

@@ -45,6 +45,13 @@ LIVE_SCENARIOS = {
 LIVE_SCHEDULERS = [RoundRobinScheduler, StaticSplitScheduler, EarliestAvailableScheduler,
                    OwnQueueScheduler, MloAdaptScheduler, MloAdaptV2Scheduler, MloAdaptV3Scheduler]
 
+# The two scenarios used by load_sweep.py, reused by the live load-point endpoint.
+SWEEP_SCENARIOS = {
+    "Symmetric load": (10, [[(0, 10, *CLEAN)], [(0, 10, *CLEAN)]]),
+    "Unequal interference": (10, [[(0, 10, *CLEAN)], [(0, 10, *INTERFERED)]]),
+}
+LOAD_POINT_SCHEDULERS = [EarliestAvailableScheduler, OwnQueueScheduler, MloAdaptV3Scheduler]
+
 
 def percentile(values, q):
     """Percentile with linear interpolation (same as numpy.percentile default)."""
@@ -96,6 +103,52 @@ def run_live_demo(scenario_name, seed_count):
         "seeds": seeds,
         "duration": duration,
         "rate_packets_per_s": rate,
+        "elapsed_seconds": elapsed,
+        "rows": rows,
+        "comparison": comparison,
+    }
+
+
+def run_load_point(scenario_name, rate, seed_count):
+    """Run one load-sweep point live, so the page can show fresh numbers."""
+    if scenario_name not in SWEEP_SCENARIOS:
+        raise ValueError(f"Unknown sweep scenario: {scenario_name}")
+    rate = int(rate)
+    if not 100 <= rate <= 6000:
+        raise ValueError("Rate must be between 100 and 6000 packets per second")
+    seed_count = max(1, min(int(seed_count), 3))
+    duration, scenario = SWEEP_SCENARIOS[scenario_name]
+    seeds = list(range(11, 11 + seed_count))
+    started = time.perf_counter()
+    rows = []
+    for scheduler_class in LOAD_POINT_SCHEDULERS:
+        runs = [run_simulation(scenario, scheduler_class, seed, duration, rate) for seed in seeds]
+        rows.append({
+            "policy": scheduler_class.name,
+            "rate_packets_per_s": rate,
+            "offered_load_mbps": round(rate * PACKET_BITS / 1e6, 3),
+            "throughput_mbps": round(sum(r["delivered"] * PACKET_BITS / r["duration"] / 1e6 for r in runs) / len(runs), 3),
+            "p95_ms": round(sum(percentile(r["delays_ms"], 95) for r in runs) / len(runs), 3),
+            "p99_ms": round(sum(percentile(r["delays_ms"], 99) for r in runs) / len(runs), 3),
+            "delivery_ratio": round(sum(r["delivered"] / r["sent"] for r in runs) / len(runs), 4),
+        })
+    elapsed = round(time.perf_counter() - started, 2)
+    by_policy = {row["policy"]: row for row in rows}
+    baseline = by_policy["Shortest own queue"]
+    proposed = by_policy["MLO-Adapt v3"]
+    oracle = by_policy["Oracle earliest-available"]
+    comparison = {
+        "p95_change_percent": round((proposed["p95_ms"] - baseline["p95_ms"]) / baseline["p95_ms"] * 100, 1),
+        "p99_change_percent": round((proposed["p99_ms"] - baseline["p99_ms"]) / baseline["p99_ms"] * 100, 1),
+        "oracle_p95_ms": oracle["p95_ms"],
+        "oracle_p99_ms": oracle["p99_ms"],
+    }
+    return {
+        "scenario": scenario_name,
+        "seeds": seeds,
+        "rate_packets_per_s": rate,
+        "offered_load_mbps": round(rate * PACKET_BITS / 1e6, 3),
+        "duration": duration,
         "elapsed_seconds": elapsed,
         "rows": rows,
         "comparison": comparison,
@@ -181,17 +234,22 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path != "/api/run":
+        if path not in ("/api/run", "/api/load-point"):
             self.send_json({"error": "not found"}, status=404)
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(length) if length else b"{}"
             payload = json.loads(body.decode("utf-8"))
-            result = run_live_demo(payload.get("scenario", "Unequal interference"),
-                                   payload.get("seeds", 3))
+            if path == "/api/run":
+                result = run_live_demo(payload.get("scenario", "Unequal interference"),
+                                       payload.get("seeds", 3))
+            else:
+                result = run_load_point(payload.get("scenario", "Unequal interference"),
+                                        payload.get("rate", 4000),
+                                        payload.get("seeds", 1))
             self.send_json(result)
-        except (ValueError, json.JSONDecodeError) as error:
+        except (ValueError, TypeError, json.JSONDecodeError) as error:
             self.send_json({"error": str(error)}, status=400)
         except Exception as error:
             self.send_json({"error": f"Simulation failed: {error}"}, status=500)

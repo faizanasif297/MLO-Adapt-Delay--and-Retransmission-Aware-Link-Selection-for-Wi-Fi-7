@@ -46,7 +46,7 @@ This starts a local web server and opens `http://127.0.0.1:8000` in the browser.
 - **Overview**: headline result, how to run, and honest notes for the viva.
 - **Results**: v3 vs shortest own queue summary, full 35-row table with scenario/policy filters, and `results_figure.png`.
 - **Live Demo**: runs a fresh simulation for one scenario on 1, 3, 5 or 10 seeds and shows all 7 policies. One seed takes about 1 second.
-- **Load Sweep**: key points, `load_sweep.png`, and the `load_sweep.csv` data with filters.
+- **Load Sweep**: key points, `load_sweep.png`, and the `load_sweep.csv` data with filters. The figure and table are the saved 10-seed run, so they stay fixed; the **Live point check** form recomputes one scenario/rate point on the spot (about 1 second for 1 seed) and shows v3 against shortest own queue and the oracle.
 
 To use a different port, set `MLO_DEMO_PORT` (for example `set MLO_DEMO_PORT=8080` on Windows). To stop the server, press Ctrl+C in the terminal.
 
